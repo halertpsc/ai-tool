@@ -64,6 +64,65 @@ user `PATH` environment variable).
 Configuration (server URL, model, API key, etc.) is resolved with priority
 CLI flags > environment variables > config file (`vllm-cli config set ...`).
 
+## System prompt
+
+Keep the system prompt in a text file (typically Markdown, UTF-8) and pass
+its path:
+
+```
+vllm-cli chat --system prompt.md
+```
+
+To use it in every chat, save it as the default (env var:
+`VLLM_SYSTEM_PROMPT`):
+
+```
+vllm-cli config set system-prompt prompt.md
+```
+
+`config set` stores the absolute path, so the default works from any
+directory. The file is read once, when the chat starts. `--system` overrides
+the default for one session, `--system ""` disables it for one session, and
+`vllm-cli config set system-prompt ""` clears it.
+
+**Breaking change:** `--system` used to take the prompt text itself. Inline
+text such as `--system "Be concise"` now fails with a file error; put the
+text in a file and pass its path.
+
+## Images
+
+Inside `vllm-cli chat`, attach images to your next message with `/image`:
+
+```
+You: /image photo.png
+You: /image https://example.com/cat.jpg
+You: What do these pictures have in common?
+```
+
+- `/image <path-or-url>` attaches an image; repeat it to attach several
+- `/image` shows the pending images
+- `/image --clear` discards them
+
+Local files can be PNG, JPEG, WebP or GIF, up to 20 MB. Paths may contain
+spaces, with or without quotes. URLs are passed to the server as they are, so
+the server must be able to reach them.
+
+Images stay in the conversation history and are sent again with every later
+message, which increases request size and token use. Start a new chat to drop
+them. If the server rejects a message with a new image, the error is shown,
+that message is dropped, and the chat continues.
+
+On the first `/image`, vllm-cli checks the server's model metadata for vision
+support. It refuses images if the model reports no support, and sends them if
+the server gives no information (plain vLLM does not). Override this with the
+`vision` setting (env var: `VLLM_VISION`):
+
+```
+vllm-cli config set vision true    # always allow images
+vllm-cli config set vision false   # never allow images
+vllm-cli config set vision auto    # detect (default)
+```
+
 ## Agentic tools
 
 `vllm-cli chat` can optionally let the model call a small set of built-in
