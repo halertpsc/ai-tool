@@ -2,6 +2,59 @@
 
 Command-line interface for vLLM-hosted (or other OpenAI-compatible) models.
 
+## Quick install
+
+vllm-cli isn't published to PyPI yet, so install it with the bootstrap
+script for your platform. It clones this repository, creates an isolated
+virtual environment, installs vllm-cli and its dependencies into it, and
+puts a `vllm-cli` command on your `PATH`. Prerequisites (`git`, Python
+>= 3.9) are installed automatically via your platform's package manager
+(apt/dnf/pacman/brew on Linux/macOS, winget/choco on Windows) if missing.
+
+**Linux/macOS:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/halertpsc/ai-tool/main/install.sh | bash
+# or
+wget -qO- https://raw.githubusercontent.com/halertpsc/ai-tool/main/install.sh | bash
+```
+
+Safer alternative (download, inspect, then run):
+
+```bash
+curl -fsSL -o install.sh https://raw.githubusercontent.com/halertpsc/ai-tool/main/install.sh
+bash install.sh
+```
+
+**Windows (PowerShell):**
+
+```powershell
+iwr https://raw.githubusercontent.com/halertpsc/ai-tool/main/install.ps1 | iex
+```
+
+Safer alternative (download, inspect, then run):
+
+```powershell
+iwr -useb -o install.ps1 https://raw.githubusercontent.com/halertpsc/ai-tool/main/install.ps1
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+Open a new terminal after installing so the updated `PATH` takes effect,
+then run `vllm-cli --help`.
+
+**Install location:** `~/.vllm-cli` on Linux/macOS,
+`%LOCALAPPDATA%\vllm-cli` on Windows (source in `src/`, virtual environment
+in `venv/`).
+
+**Updating:** re-run the same install command — an existing install is
+detected and updated in place (`git pull` + reinstall) rather than
+reinstalled from scratch.
+
+**Uninstalling:** delete the install directory above, then remove its
+launcher from your `PATH`: `~/.local/bin/vllm-cli` on Linux/macOS, or
+`%LOCALAPPDATA%\vllm-cli\bin` on Windows (also remove that folder from your
+user `PATH` environment variable).
+
 ## Commands
 
 - `vllm-cli complete "<prompt>"` — single-shot completion
