@@ -126,13 +126,15 @@ def test_chat_maintains_history(runner):
     assert len(second_call_msgs) > len(first_call_msgs)
 
 
-def test_chat_system_prompt(runner):
+def test_chat_system_prompt(runner, tmp_path):
+    prompt_file = tmp_path / "prompt.md"
+    prompt_file.write_text("Be concise", encoding="utf-8")
     mock_resp = {"choices": [{"message": {"content": "Sure!"}}]}
     with patch("vllm_cli.commands.chat.VllmClient") as MockClient:
         inst = MagicMock()
         inst.chat.return_value = mock_resp
         MockClient.return_value = inst
-        result = runner.invoke(cli, ["chat", "--system", "Be concise"], input="Hi\nquit\n")
+        result = runner.invoke(cli, ["chat", "--system", str(prompt_file)], input="Hi\nquit\n")
     assert result.exit_code == 0
     first_call_msgs = inst.chat.call_args_list[0][0][0]
     assert first_call_msgs[0] == {"role": "system", "content": "Be concise"}

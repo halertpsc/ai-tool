@@ -1,10 +1,18 @@
+import os
 import sys
 
 import click
 from rich.console import Console
 from rich.table import Table
 
-from vllm_cli.config import KEY_TYPES, VALID_KEYS, config_read, config_write, get_config_path
+from vllm_cli.config import (
+    KEY_TYPES,
+    VALID_KEYS,
+    config_read,
+    config_write,
+    get_config_path,
+    normalize_vision,
+)
 
 console = Console()
 
@@ -41,6 +49,20 @@ def config_set(key: str, value: str) -> None:
             typed_value = value
     except ValueError:
         raise click.UsageError(f"Invalid value for '{key}': expected {target_type.__name__}")
+
+    if key == "vision":
+        try:
+            typed_value = normalize_vision(value)
+        except ValueError as exc:
+            raise click.UsageError(str(exc))
+    elif key == "system-prompt" and value:
+        # Stored as an absolute path so it works from any directory.
+        typed_value = os.path.abspath(os.path.expanduser(value))
+        if not os.path.isfile(typed_value):
+            raise click.UsageError(
+                f"Invalid value for 'system-prompt': no file at '{typed_value}'. "
+                "Expected a path to an existing file."
+            )
 
     config_write({key: typed_value})
     click.echo(f"Set {key} = {typed_value}")

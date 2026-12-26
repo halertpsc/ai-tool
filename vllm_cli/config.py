@@ -18,6 +18,8 @@ VALID_KEYS = {
     "title",
     "tools",
     "tools-root",
+    "system-prompt",
+    "vision",
 }
 
 # CLI-facing key (hyphen) → TOML file key (underscore)
@@ -31,6 +33,8 @@ KEY_MAP = {
     "title": "title",
     "tools": "tools",
     "tools-root": "tools_root",
+    "system-prompt": "system_prompt",
+    "vision": "vision",
 }
 
 KEY_TYPES: Dict[str, type] = {
@@ -43,6 +47,8 @@ KEY_TYPES: Dict[str, type] = {
     "title": str,
     "tools": bool,
     "tools-root": str,
+    "system-prompt": str,
+    "vision": str,
 }
 
 ENV_MAP = {
@@ -53,7 +59,11 @@ ENV_MAP = {
     "title": "VLLM_TITLE",
     "tools": "VLLM_TOOLS",
     "tools-root": "VLLM_TOOLS_ROOT",
+    "system-prompt": "VLLM_SYSTEM_PROMPT",
+    "vision": "VLLM_VISION",
 }
+
+VISION_VALUES = ("auto", "true", "false")
 
 _REVERSE_KEY_MAP = {v: k for k, v in KEY_MAP.items()}
 
@@ -119,6 +129,40 @@ def coerce_bool(value: Any) -> bool:
     if isinstance(value, str):
         return value.strip().lower() in ("1", "true", "yes", "on")
     return bool(value)
+
+
+def normalize_vision(value: Any) -> str:
+    """Normalize a vision setting (string in any case, TOML bool, or None when unset)
+    to "auto", "true" or "false". Raises ValueError for anything else."""
+    if value is None:
+        return "auto"
+    normalized = str(value).strip().lower()
+    if normalized not in VISION_VALUES:
+        raise ValueError(
+            f"Invalid value for 'vision': '{value}'. Accepted values: {', '.join(VISION_VALUES)}"
+        )
+    return normalized
+
+
+def load_system_prompt(path: Optional[str]) -> Optional[str]:
+    """Read the system prompt file. Returns None if the path is empty or the file is
+    blank; exits with an error if the file cannot be used."""
+    if not path:
+        return None
+    expanded = os.path.expanduser(str(path))
+    try:
+        # Read bytes so line endings are kept; utf-8-sig drops an optional BOM.
+        text = Path(expanded).read_bytes().decode("utf-8-sig")
+    except (OSError, ValueError) as exc:
+        if isinstance(exc, UnicodeDecodeError):
+            reason = "not valid UTF-8"
+        else:
+            reason = getattr(exc, "strerror", None) or str(exc)
+        raise SystemExit(
+            f"Error: cannot read system prompt file '{expanded}': {reason}. "
+            "The system prompt must be given as a path to a UTF-8 text file."
+        )
+    return text if text.strip() else None
 
 
 def require_url(settings: Dict[str, Any]) -> str:

@@ -5,6 +5,17 @@ import httpx
 from vllm_cli.sse import StreamInterrupted, parse_sse_events, parse_sse_stream
 
 
+VISION_DETECTION_TIMEOUT = 10.0
+
+
+class ApiError(SystemExit):
+    """HTTP error response from the server. Exits the CLI unless a caller handles it."""
+
+    def __init__(self, message: str, status_code: int) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
 class VllmClient:
     def __init__(
         self,
@@ -60,7 +71,36 @@ class VllmClient:
             detail = body.get("error", {}).get("message") or resp.text
         except Exception:
             detail = resp.text
-        raise SystemExit(f"API error {resp.status_code}: {detail}")
+        raise ApiError(f"API error {resp.status_code}: {detail}", resp.status_code)
+
+    # ------------------------------------------------------------------
+    # Model metadata
+    # ------------------------------------------------------------------
+
+    def supports_vision(self) -> Optional[bool]:
+        """Whether the server's model metadata lists image input for the configured
+        model. None if that cannot be determined."""
+        try:
+            resp = self._client.get(
+                f"{self.base_url}/v1/models", timeout=VISION_DETECTION_TIMEOUT
+            )
+            if not resp.is_success:
+                return None
+            body = resp.json()
+        except (httpx.HTTPError, ValueError):
+            return None
+
+        models = body.get("data") if isinstance(body, dict) else None
+        if not isinstance(models, list):
+            return None
+        for entry in models:
+            if isinstance(entry, dict) and entry.get("id") == self.model:
+                architecture = entry.get("architecture")
+                if not isinstance(architecture, dict):
+                    return None
+                modalities = architecture.get("input_modalities")
+                return "image" in modalities if isinstance(modalities, list) else None
+        return None
 
     # ------------------------------------------------------------------
     # Non-streaming
